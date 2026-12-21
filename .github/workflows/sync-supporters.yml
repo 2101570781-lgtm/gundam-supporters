@@ -28,6 +28,8 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      ready: ${{ steps.configuration.outputs.ready }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,8 +39,21 @@ jobs:
           node-version: '22'
           package-manager-cache: false
       - run: node --test
+      - name: Check private configuration without displaying it
+        id: configuration
+        env:
+          MANUAL_ONLY: ${{ inputs.manual_only }}
+          AFDIAN_USER_ID: ${{ secrets.AFDIAN_USER_ID }}
+          AFDIAN_API_TOKEN: ${{ secrets.AFDIAN_API_TOKEN }}
+        run: |
+          if [[ "$MANUAL_ONLY" == "true" || ( -n "$AFDIAN_USER_ID" && -n "$AFDIAN_API_TOKEN" ) ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Afdian credentials are not configured. Keeping the published roster unchanged. Add AFDIAN_USER_ID and AFDIAN_API_TOKEN to repository Secrets." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Query orders and build the public names file
-        if: inputs.manual_only != true
+        if: steps.configuration.outputs.ready == 'true' && inputs.manual_only != true
         run: node sync.mjs
         env:
           AFDIAN_USER_ID: ${{ secrets.AFDIAN_USER_ID }}
@@ -47,12 +62,14 @@ jobs:
         if: inputs.manual_only == true
         run: node sync.mjs --manual-only
       - name: Upload public output only
+        if: steps.configuration.outputs.ready == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
           retention-days: 1
   deploy:
     needs: sync
+    if: needs.sync.outputs.ready == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -64,4 +81,3 @@ jobs:
       - name: Deploy the public names file
         id: deployment
         uses: actions/deploy-pages@v4
-
