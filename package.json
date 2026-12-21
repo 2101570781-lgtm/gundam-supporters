@@ -1,0 +1,7 @@
+{
+  "name": "gundam-supporter-sync",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test", "sync": "node sync.mjs" },
+  "engines": { "node": ">=22" }
+}

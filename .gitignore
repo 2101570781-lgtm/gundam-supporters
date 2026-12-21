@@ -1,0 +1,6 @@
+.env
+.env.*
+site/
+node_modules/
+*.log
+orders*.json
